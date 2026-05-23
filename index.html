@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TMS Billing System</title>
+
+<style>
+body {
+    font-family: Arial;
+    background:#f5f7fb;
+    margin:0;
+    padding:20px;
+}
+
+.container {
+    max-width:1200px;
+    margin:auto;
+    background:white;
+    padding:20px;
+    border-radius:12px;
+    box-shadow:0 4px 18px rgba(0,0,0,0.08);
+}
+
+h2 {
+    text-align:center;
+    color:#1e3a8a;
+}
+
+.card {
+    background:#f8fafc;
+    padding:12px;
+    border-radius:10px;
+    margin-bottom:12px;
+}
+
+.row {
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:10px;
+}
+
+input, select {
+    padding:10px;
+    border:1px solid #ddd;
+    border-radius:6px;
+    flex:1;
+    min-width:140px;
+}
+
+button {
+    padding:10px;
+    border:none;
+    cursor:pointer;
+    border-radius:6px;
+}
+
+.primary { background:#2563eb; color:white; }
+.success { background:#16a34a; color:white; }
+.warning { background:#f59e0b; color:white; }
+
+.output {
+    background:#0f172a;
+    color:#22c55e;
+    padding:12px;
+    border-radius:8px;
+    min-height:140px;
+    white-space:pre-wrap;
+}
+
+.tabbar {
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+}
+
+.tabbar button {
+    background:#e2e8f0;
+    flex:1;
+}
+
+.tabbar button:hover {
+    background:#cbd5e1;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>🏥 TMS Billing System</h2>
+
+<!-- ✅ HEALTHCARE PROVIDER (NEW FIRST FIELD) -->
+<div class="card">
+<div class="row">
+
+<select id="providerSelect">
+    <option value="Euracare Hospital">Euracare Hospital</option>
+    <option value="Nyaho Medical Centre">Nyaho Medical Centre</option>
+</select>
+
+<input id="customProvider" placeholder="Other Provider (Pharmacy, Clinic etc)">
+<button class="primary" onclick="setProvider()">Add Provider</button>
+
+</div>
+</div>
+
+<!-- PATIENT -->
+<div class="card">
+<div class="row">
+<input id="patient" placeholder="Patient Name">
+<input id="insurance" placeholder="Insurance Number (Optional)">
+<input id="phone" placeholder="Phone Number (Optional)">
+</div>
+</div>
+
+<!-- ITEM SELECTION -->
+<div class="card">
+<div class="row">
+
+<select id="itemSelect">
+    <option value="">Select Item</option>
+
+    <optgroup label="Drugs">
+        <option value="Coartem-200">Coartem - GHS 200</option>
+        <option value="Iron III polymaltose-150">Iron III polymaltose - GHS 150</option>
+        <option value="Feroglobin-120">Feroglobin - GHS 120</option>
+    </optgroup>
+
+    <optgroup label="Labs">
+        <option value="FBC-120">FBC - GHS 120</option>
+        <option value="BF for MPS-80">BF for MPS - GHS 80</option>
+        <option value="LFT-180">LFT - GHS 180</option>
+        <option value="BUE & Cr-200">BUE & Cr - GHS 200</option>
+        <option value="Lipids-220">Lipids - GHS 220</option>
+        <option value="HbA1c-150">HbA1c - GHS 150</option>
+    </optgroup>
+
+    <optgroup label="Services">
+        <option value="GP Consultation-100">GP Consultation - GHS 100</option>
+        <option value="OBGYN-250">OBGYN - GHS 250</option>
+        <option value="Neuro-300">Neuro - GHS 300</option>
+        <option value="Cardio-300">Cardio - GHS 300</option>
+        <option value="Physio-120">Physio - GHS 120</option>
+        <option value="Dietician-100">Dietician - GHS 100</option>
+    </optgroup>
+
+</select>
+
+<input id="manualCost" placeholder="Override Cost (optional)">
+<button class="primary" onclick="addItem()">Add Item</button>
+
+</div>
+
+<div class="row">
+<input id="customItem" placeholder="Unlisted Item">
+<input id="customCost" placeholder="Cost">
+<button class="warning" onclick="addCustom()">Add Unlisted</button>
+</div>
+</div>
+
+<!-- ADJUSTMENTS -->
+<div class="card">
+<div class="row">
+<input id="copay" placeholder="Copay %">
+<input id="cashback" placeholder="Cashback %">
+<input id="discount" placeholder="Discount Code (e.g 10ABC)">
+</div>
+</div>
+
+<!-- LIVE BILL -->
+<div class="card">
+<pre class="output" id="billOutput">Live bill will appear here...</pre>
+</div>
+
+<!-- EXPEDITED ROUTING -->
+<div class="card">
+<h3>Expedited / Claim Routing</h3>
+
+<div class="tabbar">
+<button onclick="route('Acacia')">Acacia</button>
+<button onclick="route('GTMF')">GTMF</button>
+<button onclick="route('International')">International</button>
+<button onclick="route('Corporate')">Corporate Claim</button>
+<button onclick="route('Regular')">Regular</button>
+</div>
+</div>
+
+<!-- PAYMENT OPTIONS (MOVED BELOW EXPEDITED) -->
+<div class="card">
+<h3>Payment Options</h3>
+<div class="row">
+<button class="success" onclick="pay('mtn')">MTN Mobile Money</button>
+<button onclick="pay('other')">Other Payment</button>
+</div>
+</div>
+
+<!-- EMAIL / WHATSAPP -->
+<div class="card">
+<input id="email" placeholder="Optional Email (default hnnspprt@gmail.com)">
+
+<select id="sendMode">
+    <option value="email">Email Only (Default)</option>
+    <option value="whatsapp">WhatsApp Only</option>
+    <option value="both">Email + WhatsApp</option>
+</select>
+</div>
+
+</div>
+
+<script>
+
+let items = [];
+let finalBill = "";
+let insurancePortion = 0;
+let provider = "Euracare Hospital";
+
+/* ---------------- PROVIDER OVERRIDE ---------------- */
+function setProvider(){
+    let custom = document.getElementById("customProvider").value;
+    if(custom && custom.trim() !== ""){
+        provider = custom;
+    } else {
+        provider = document.getElementById("providerSelect").value;
+    }
+    alert("Provider set to: " + provider);
+}
+
+/* ---------------- BILLING ---------------- */
+function addItem(){
+
+    let val = document.getElementById("itemSelect").value;
+    if(!val) return;
+
+    let parts = val.split("-");
+    let name = parts[0];
+    let base = parseFloat(parts[1]);
+
+    let override = parseFloat(document.getElementById("manualCost").value);
+    let cost = (!isNaN(override) && override > 0) ? override : base;
+
+    items.push({name, cost});
+    updateBill();
+}
+
+function addCustom(){
+    let name = document.getElementById("customItem").value;
+    let cost = parseFloat(document.getElementById("customCost").value);
+
+    if(name && cost){
+        items.push({name, cost});
+        updateBill();
+    }
+}
+
+function updateBill(){
+
+    let total = 0;
+    let text = "ITEMIZED BILL\n\n";
+
+    text += "Provider: " + provider + "\n\n";
+
+    items.forEach(i=>{
+        text += `${i.name} - GHS ${i.cost}\n`;
+        total += i.cost;
+    });
+
+    let copay = parseFloat(document.getElementById("copay").value)||0;
+    insurancePortion = total * (copay/100);
+    let patientPays = total - insurancePortion;
+
+    let cashback = parseFloat(document.getElementById("cashback").value)||0;
+    total -= total * (cashback/100);
+
+    let disc = document.getElementById("discount").value;
+    if(disc && disc.length>=2){
+        total -= total * (parseFloat(disc.substring(0,2))/100);
+    }
+
+    text += `\nTOTAL: GHS ${total.toFixed(2)}`;
+    text += `\nInsurance Portion: GHS ${insurancePortion.toFixed(2)}`;
+    text += `\nPatient Pays: GHS ${patientPays.toFixed(2)}`;
+
+    document.getElementById("billOutput").innerText = text;
+    finalBill = text;
+}
+
+/* ---------------- PAYMENT ---------------- */
+function pay(type){
+    alert(type === "mtn" ? "MTN Mobile Money Selected" : "Other Payment Selected");
+}
+
+/* ---------------- ROUTING ---------------- */
+function route(type){
+
+    if(!finalBill){
+        alert("Generate bill first");
+        return;
+    }
+
+    let mode = document.getElementById("sendMode").value;
+    let email = document.getElementById("email").value || "hnnspprt@gmail.com";
+
+    let summary =
+`TMS EXPEDITED CLAIM REPORT
+==========================
+
+Provider: ${provider}
+Patient: ${document.getElementById("patient").value}
+Insurance: ${document.getElementById("insurance").value}
+Phone: ${document.getElementById("phone").value}
+
+Routing Type: ${type}
+
+${finalBill}
+`;
+
+    if(mode === "email" || mode === "both"){
+
+        let form = document.createElement("form");
+        form.method = "POST";
+        form.action = "https://formsubmit.co/" + email;
+        form.target = "_blank";
+
+        let input1 = document.createElement("input");
+        input1.name = "subject";
+        input1.value = "TMS Claim - " + type;
+
+        let input2 = document.createElement("input");
+        input2.name = "message";
+        input2.value = summary;
+
+        form.appendChild(input1);
+        form.appendChild(input2);
+
+        document.body.appendChild(form);
+        form.submit();
+        document.body.removeChild(form);
+    }
+
+    if(mode === "whatsapp" || mode === "both"){
+        let waPhone = "233000000000";
+        window.open("https://wa.me/" + waPhone + "?text=" + encodeURIComponent(summary), "_blank");
+    }
+
+    alert("Submission sent in new tab(s)");
+}
+
+</script>
+
+</body>
+</html>
